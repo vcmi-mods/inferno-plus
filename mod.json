@@ -6,6 +6,9 @@
 	"licenseURL" : "https://creativecommons.org/licenses/by-sa/4.0/",
 	"contact" : "alastair_jamieson-lane@protonmail.com",
 	"version" : "0.0.2",
+	"compatibility" : {
+		"min" : "1.8.0"
+	},
 	"modType" : "Other",
 	"language" : "english",
 	"depends" : [

@@ -1,0 +1,113 @@
+name: VCMI 1.8 QA
+on:
+  push:
+    branches: [vcmi-1.8]
+  pull_request:
+    branches: [vcmi-1.8]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  json:
+    name: Validate JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-jstyleson
+      - name: Validate JSON files
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import jstyleson
+          for p in Path('.').rglob('*.json'):
+              if '.git' not in p.parts:
+                  jstyleson.loads(p.read_text(encoding='utf-8-sig'))
+          print('JSON validation passed')
+          PYTHON
+  startup:
+    needs: json
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, hota-gamebalance]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install VCMI
+        run: |
+          sudo add-apt-repository -y ppa:vcmi/vcmi-latest
+          sudo apt-get update
+          sudo apt-get install -y vcmi-1.8 p7zip-full python3-jstyleson
+      - name: Install placeholder data
+        run: |
+          mkdir -p ~/.local/share/vcmi/Mods ~/.config/vcmi
+          wget -q https://github.com/vcmi-mods/vcmi-test-data/releases/download/v2.0/heroes3.7z
+          7za x -o"$HOME/.local/share/vcmi/" heroes3.7z
+          ln -s "$PWD" ~/.local/share/vcmi/Mods/inferno-plus
+      - name: Install HotA
+        run: |
+          dest="$HOME/.local/share/vcmi/Mods/hota"
+          git init "$dest"
+          git -C "$dest" remote add origin https://github.com/vcmi-mods/horn-of-the-abyss.git
+          git -C "$dest" fetch --depth=1 origin 04b564bda713deb284188bc2ec1528365933e696
+          git -C "$dest" checkout --detach FETCH_HEAD
+      - name: Configure mod preset
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          python3 - <<'PYTHON'
+          import os, json
+          from pathlib import Path
+          import jstyleson
+          root=Path.home()/'.local/share/vcmi/Mods'
+          manifests={}
+          for mod in ('hota','inferno-plus'):
+              folder=root/mod
+              manifests[mod]=jstyleson.loads((folder/'mod.json').read_text(encoding='utf-8-sig'))
+              for p in folder.rglob('mod.json'):
+                  parts=p.parent.relative_to(folder).parts
+                  if parts and parts[0].lower()=='mods':
+                      key=mod+'.'+'.'.join(x.lower() for x in parts if x.lower()!='mods')
+                      manifests[key]=jstyleson.loads(p.read_text(encoding='utf-8-sig'))
+          enabled={'hota','hota.cannon','inferno-plus'}
+          if os.environ['VARIANT']=='hota-gamebalance':
+              enabled.update({'hota.gamebalance.heroes','hota.gamebalance.startingsarmies',
+                  'hota.heroes','hota.interference','hota.bulwark','hota.cove','hota.factory',
+                  'hota.highlandsterrain','hota.mapobjects','hota.wastelandterrain',
+                  'hota.newgraphics','hota.heroes3datapatch','hota.neutralcreatures',
+                  'inferno-plus.hotagamebalancecompat.hotagamebalanceheroescompat',
+                  'inferno-plus.hotagamebalancecompat.hotagamebalancestartingarmiescompat'})
+          # Explicitly activate ancestors and hard dependencies; do not activate unrelated submods.
+          while True:
+              closure=set(enabled)
+              for key in enabled:
+                  assert key in manifests, ('Missing manifest',key)
+                  if '.' in key:
+                      closure.add(key.rsplit('.',1)[0])
+                  for dep in manifests[key].get('depends',[]):
+                      dep=dep.lower()
+                      if dep not in ('core','vcmi'):
+                          closure.add(dep)
+              if closure==enabled: break
+              enabled=closure
+          settings={mod:{k[len(mod)+1:]: k in enabled for k in sorted(manifests)
+                         if k.startswith(mod+'.')} for mod in ('hota','inferno-plus')}
+          preset={'activePreset':'default','presets':{'default':{
+                  'mods':['vcmi','core','hota','inferno-plus'],'settings':settings}}}
+          (Path.home()/'.config/vcmi/modSettings.json').write_text(json.dumps(preset))
+          Path('expected-mods.txt').write_text('\n'.join(sorted(enabled))+'\n')
+          print(json.dumps(preset,indent=2))
+          PYTHON
+      - name: Validate startup
+        run: |
+          set +e
+          vcmiserver --dummy-run > startup.log 2> error.log
+          rc=$?
+          set -e
+          cat startup.log error.log
+          test "$rc" -eq 0
+          grep -F 'All game content loaded' startup.log
+          while IFS= read -r mod; do
+            grep -Fi "Loading mod: OK ($mod)" startup.log
+          done < expected-mods.txt
+          test ! -s error.log

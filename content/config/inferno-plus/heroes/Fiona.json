@@ -5,13 +5,25 @@
 			// the old one (valPer20 = 7, stepSize = 1) increased it every 2 levels at every 8th cycle due to rounding
 			"bonuses" : {
 				"moreHungerAttacksHounds" : {
-					"subtype" : "hellHound",
-					"type" : "HERO_GRANTS_ATTACKS",
+					"type" : "ADDITIONAL_ATTACK",
+					"limiters" : [
+						{
+							"type" : "CREATURE_TYPE_LIMITER",
+							"creature" : "hellHound",
+							"includeUpgrades" : false
+						}
+					],
 					"val" : 1
 				},
 				"moreHungerAttacksHoundsScaling" : {
-					"subtype" : "hellHound",
-					"type" : "HERO_GRANTS_ATTACKS",
+					"type" : "ADDITIONAL_ATTACK",
+					"limiters" : [
+						{
+							"type" : "CREATURE_TYPE_LIMITER",
+							"creature" : "hellHound",
+							"includeUpgrades" : false
+						}
+					],
 					"updater" : {
 						"type" : "GROWS_WITH_LEVEL",
 						"valPer20" : 20,
@@ -19,13 +31,25 @@
 					}
 				},
 				"moreHungerAttacksCerb" : {
-					"subtype" : "cerberus",
-					"type" : "HERO_GRANTS_ATTACKS",
+					"type" : "ADDITIONAL_ATTACK",
+					"limiters" : [
+						{
+							"type" : "CREATURE_TYPE_LIMITER",
+							"creature" : "cerberus",
+							"includeUpgrades" : false
+						}
+					],
 					"val" : 1
 				},
 				"moreHungerAttacksCerbScaling" : {
-					"subtype" : "cerberus",
-					"type" : "HERO_GRANTS_ATTACKS",
+					"type" : "ADDITIONAL_ATTACK",
+					"limiters" : [
+						{
+							"type" : "CREATURE_TYPE_LIMITER",
+							"creature" : "cerberus",
+							"includeUpgrades" : false
+						}
+					],
 					"updater" : {
 						"type" : "GROWS_WITH_LEVEL",
 						"valPer20" : 20,
